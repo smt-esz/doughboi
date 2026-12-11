@@ -1,6 +1,6 @@
 // Versionsnummer bei jeder inhaltlichen Änderung an index.html mit hochzählen,
 // zusammen mit APP_VERSION in index.html. Sonst greift der Cache nicht neu.
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const CACHE_NAME = "doughboi-" + VERSION;
 const ASSETS = [
   "./",

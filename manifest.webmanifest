@@ -1,13 +1,13 @@
 {
   "name": "DoughBoi",
   "short_name": "DoughBoi",
-  "description": "Pizzateig-Rechner für Poolish und Sauerteig",
+  "description": "Pizzateig-Rechner für Poolish, Sauerteig und Blechpizza",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFF7EA",
-  "theme_color": "#FFF7EA",
+  "background_color": "#E9E4DB",
+  "theme_color": "#E9E4DB",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },

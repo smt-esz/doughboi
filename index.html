@@ -2,19 +2,19 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>DoughBoi</title>
 <meta name="description" content="Pizzateig-Rechner für Poolish und Sauerteig" />
-<meta name="theme-color" content="#FFF7EA" />
+<meta name="theme-color" content="#E9E4DB" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon-192.png" type="image/png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="DoughBoi" />
-<meta name="app-version" content="1.2.0" />
+<meta name="app-version" content="1.3.0" />
 <style>
-  html, body { margin: 0; padding: 0; background: #FFF7EA; }
+  html, body { margin: 0; padding: 0; background: #E9E4DB; }
   #root { padding: 16px; padding-bottom: 48px; box-sizing: border-box; }
   * { -webkit-tap-highlight-color: transparent; }
 </style>
@@ -717,18 +717,35 @@ function IngredientTable({
     size: 12
   }), " sehr kleine Menge") : null), /*#__PURE__*/React.createElement("td", {
     className: "pz-ing-value"
-  }, fmtG(row.value), " g"))))));
+  }, row.text || fmtG(row.value) + " g"))))));
 }
 function Timeline({
   steps,
-  now
+  now,
+  onPlan
 }) {
+  const [expanded,setExpanded] = useState(true);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const ticker = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(ticker);
+  }, []);
+  const currentTime = Math.max(clock, now.getTime());
+  const next = steps.findIndex(step => step.time.getTime() >= currentTime);
   return /*#__PURE__*/React.createElement("div", {
-    className: "pz-timeline"
-  }, steps.map((s, i) => {
-    const past = s.time < now;
+    className: "pz-timeline" + (!expanded && next>=0 ? " of-next-only" : "")
+  }, next>=0 && React.createElement(React.Fragment,null,
+    React.createElement("button",{className:"of-show-plan",type:"button","aria-expanded":expanded,
+      onClick:()=>setExpanded(value=>!value)},expanded?"Nur nächsten Schritt zeigen":"Gesamten Zeitplan zeigen"),
+    !expanded && React.createElement("p",{className:"of-caption"},"Als Nächstes")),
+  next<0 && steps.length>0 && React.createElement("div",{className:"of-pastplan",role:"status"},
+    React.createElement("p",null,React.createElement("strong",null,"Dieser Plan liegt komplett in der Vergangenheit."),
+      " Die Uhrzeiten unten zeigen, wie der Ablauf gedacht war. Für einen neuen Durchgang Essenszeit bzw. Beginn in Planen anpassen."),
+    onPlan && React.createElement("button",{type:"button",className:"of-show-plan",onClick:onPlan},"Zu Planen")),
+    steps.map((s, i) => {
+    const past = s.time.getTime() < currentTime;
     return /*#__PURE__*/React.createElement("div", {
-      className: "pz-tl-row",
+      className: "pz-tl-row" + (i===next ? " of-next" : "") + (s.timer ? " of-has-timer" : ""),
       key: i
     }, /*#__PURE__*/React.createElement("div", {
       className: "pz-tl-marker"
@@ -744,7 +761,7 @@ function Timeline({
       className: "pz-tl-title"
     }, s.title), /*#__PURE__*/React.createElement("div", {
       className: "pz-tl-detail"
-    }, s.detail), s.timer && /*#__PURE__*/React.createElement("div", {
+    }, s.detail), s.items && React.createElement(Checklist, {id:s.title, items:s.items}), s.timer && /*#__PURE__*/React.createElement("div", {
       className: "pz-tl-timer"
     }, s.timer), s.action && /*#__PURE__*/React.createElement("div", {
       className: "pz-tl-action"
@@ -772,21 +789,19 @@ function ReminderBox({
 }) {
   const reminderSteps = steps.filter(s => !s.skipReminder);
   const getText = () => reminderSteps.map(s => `${fmtDT(s.time)}: ${s.title}`).join("\n");
-  return /*#__PURE__*/React.createElement("div", {
-    className: "pz-reminderbox"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "pz-reminderbox-head"
-  }, /*#__PURE__*/React.createElement(Clock, {
-    size: 15
-  }), /*#__PURE__*/React.createElement("span", null, "Erinnerungen"), /*#__PURE__*/React.createElement(CopyButton, {
+  return React.createElement("details", {
+    className: "of-details pz-reminderbox"
+  }, React.createElement("summary", null, "Erinnerungen · " + reminderSteps.length + " Zeitpunkte"),
+  React.createElement("p", null, "Bei diesen Zeiträumen ist es leicht, den nächsten Schritt zu verpassen. Am besten die Liste kopieren und als Erinnerungen im Kalender oder in der Erinnerungen-App eintragen."),
+  React.createElement(CopyButton, {
     getText: getText
-  }, "Kopieren")), /*#__PURE__*/React.createElement("p", null, "Bei diesen Zeiträumen ist es leicht, den nächsten Schritt zu verpassen. Am besten die Liste kopieren und als Erinnerungen im Kalender oder in der Erinnerungen-App eintragen."), /*#__PURE__*/React.createElement("ul", {
+  }, "Erinnerungen kopieren"), React.createElement("ul", {
     className: "pz-reminderlist"
-  }, reminderSteps.map((s, i) => /*#__PURE__*/React.createElement("li", {
+  }, reminderSteps.map((s, i) => React.createElement("li", {
     key: i
-  }, /*#__PURE__*/React.createElement("span", {
+  }, React.createElement("span", {
     className: "pz-reminderlist-time"
-  }, fmtDT(s.time)), /*#__PURE__*/React.createElement("span", null, s.title)))));
+  }, fmtDT(s.time)), React.createElement("span", null, s.title)))));
 }
 
 // Einzelner Troubleshooting-Hinweis, eingebettet im Tipp des jeweiligen
@@ -805,11 +820,91 @@ function TroubleshootingNote({
 // pausiert, das würde bei einfachem Runterzählen zu falschen Restzeiten
 // führen. So zeigt der Timer beim Zurückkommen immer die tatsächlich
 // vergangene Zeit, auch wenn die Seite zwischendurch im Hintergrund war.
+const TimerScope = React.createContext("");
+const AppCtx = React.createContext({});
+const timerStore = (() => {
+  let map = {};
+  try {
+    const raw = JSON.parse(localStorage.getItem("pz_timers") || "{}") || {};
+    Object.keys(raw).forEach(k => { if (typeof raw[k] === "number" && raw[k] > Date.now() - 12 * H) map[k] = raw[k]; });
+  } catch (e) {}
+  const subs = new Set();
+  return {
+    subscribe: f => { subs.add(f); return () => subs.delete(f); },
+    snapshot: () => map,
+    set: (id, end) => {
+      map = Object.assign({}, map);
+      if (end === null) delete map[id]; else map[id] = end;
+      try { localStorage.setItem("pz_timers", JSON.stringify(map)); } catch (e) {}
+      subs.forEach(f => f());
+    }
+  };
+})();
+const checkStore = (() => {
+  let map = {};
+  try { const raw = JSON.parse(localStorage.getItem("pz_checks") || "{}") || {}; Object.keys(raw).forEach(k => { if (raw[k] === true) map[k] = true; }); } catch (e) {}
+  const subs = new Set();
+  const commit = () => { try { localStorage.setItem("pz_checks", JSON.stringify(map)); } catch (e) {} subs.forEach(f => f()); };
+  return {
+    subscribe: f => { subs.add(f); return () => subs.delete(f); },
+    snapshot: () => map,
+    toggle: k => { map = Object.assign({}, map); if (map[k]) delete map[k]; else map[k] = true; commit(); },
+    clear: prefix => { map = Object.assign({}, map); Object.keys(map).forEach(k => { if (k.indexOf(prefix) === 0) delete map[k]; }); commit(); }
+  };
+})();
+// Zutaten eines Schritts, untereinander, Antippen hakt ab (wie Futterassi: durchgestrichen).
+function Checklist({id, items}) {
+  const scope = React.useContext(TimerScope);
+  const checks = React.useSyncExternalStore(checkStore.subscribe, checkStore.snapshot);
+  const key = label => scope + ":" + id + ":" + label;
+  const anyDone = items.some(it => checks[key(it.label)]);
+  return React.createElement("div", {className:"pz-checks-wrap"},
+    React.createElement("ul", {className:"pz-checks"}, items.map(it => {
+      const done = !!checks[key(it.label)];
+      return React.createElement("li", {key:it.label}, React.createElement("button", {type:"button", role:"checkbox", "aria-checked":done, className:done ? "done" : "", onClick:() => checkStore.toggle(key(it.label))},
+        React.createElement("span", {className:"box", "aria-hidden":true}, done && React.createElement("svg", {viewBox:"0 0 16 16", width:14, height:14, fill:"none", stroke:"currentColor", strokeWidth:2.2, strokeLinecap:"round", strokeLinejoin:"round"}, React.createElement("path", {d:"M3 8.5l3.2 3L13 4.5"}))),
+        React.createElement("span", {className:"name"}, it.label),
+        React.createElement("span", {className:"amount"}, it.text)));
+    })),
+    anyDone && React.createElement("button", {type:"button", className:"of-linkbtn", onClick:() => checkStore.clear(scope + ":" + id + ":")}, "Häkchen zurücksetzen"));
+}
+const rowItems = rows => rows.map(r => ({label:r.label, text:fmtG(r.value) + " g"}));
+const fmtDur = m => m < 60 ? m + " Min." : Math.floor(m / 60) + " Std." + (m % 60 ? " " + (m % 60) + " Min." : "");
+// Wartezeiten (Gehen lassen, Reifen, Kühlschrank, Ruhe) bekommen einen Timer bis zum nächsten Schritt,
+// samt System-Timer-Link. Schritte mit eigenem Timer bleiben unverändert.
+function addWaitTimers(steps) {
+  steps.forEach((s, i) => {
+    const next = steps[i + 1];
+    if (s.timer || !next || !s.time || !next.time) return;
+    const minutes = Math.round((next.time.getTime() - s.time.getTime()) / 60000);
+    if (minutes < 5) return;
+    s.timer = React.createElement(InlineTimer, {minutes, label:"Timer " + fmtDur(minutes) + " bis " + next.title});
+  });
+}
+function useClock() {
+  const [t, setT] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return t;
+}
+const fmtRel = ms => {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return m + " Min.";
+  const h = Math.floor(m / 60), r = m % 60;
+  if (h >= 48) return Math.round(h / 24) + " Tagen";
+  return h + " Std." + (r ? " " + r + " Min." : "");
+};
 function InlineTimer({
   minutes,
   label
 }) {
-  const [endTime, setEndTime] = useState(null);
+  const scope = React.useContext(TimerScope);
+  const timerId = scope + ":" + (label || minutes);
+  const timers = React.useSyncExternalStore(timerStore.subscribe, timerStore.snapshot);
+  const endTime = Object.prototype.hasOwnProperty.call(timers, timerId) ? timers[timerId] : null;
+  const setEndTime = v => timerStore.set(timerId, v);
   const [, setTick] = useState(0);
   useEffect(() => {
     if (endTime === null) return;
@@ -874,7 +969,7 @@ function TimeWarning({
     className: "pz-timewarn"
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
     size: 12
-  }), " Essenszeit zu knapp, Rezept unten ist auf die frühestmögliche Backzeit angepasst: ", /*#__PURE__*/React.createElement("strong", null, fmtDT(earliestBake)));
+  }), React.createElement("span", null, "Essenszeit zu knapp. Der Ablauf ist auf die frühestmögliche Backzeit angepasst: ", /*#__PURE__*/React.createElement("strong", null, fmtDT(earliestBake))));
 }
 function EatTimeRow({
   eatTime,
@@ -993,9 +1088,136 @@ function WorkWindowsEditor({
     onClick: addWindow
   }, "+ Zeitfenster")));
 }
+
+function OvenSketch() {
+  return React.createElement("svg", {viewBox:"0 0 68 52", width:63, height:48, "aria-hidden":true, fill:"none", stroke:"currentColor", strokeWidth:1.45, strokeLinecap:"round", strokeLinejoin:"round"},
+    React.createElement("path",{d:"M7 42l1-16Q11 8 32 7q20 0 26 19l2 15M4 42l59-1m-53 1-3 6m47-6 6 5M21 40l1-9q1-9 11-9 11 0 12 9l1 10M27 34q7-2 14 0m14-18 4-10h4l-2 19M10 34l6-1m35 4 5-1"}));
+}
+function DoughTray({balls, start}) {
+  const count = Math.min(balls, 8);
+  const columns = Math.min(4, count);
+  const dough = Array.from({length:count}, (_,i)=>{
+    const x = 48+(i%columns-(columns-1)/2)*23+(i>=4?3:0);
+    const y = count>4 ? 27+Math.floor(i/4)*22 : 39;
+    return React.createElement("g",{key:i, transform:"translate("+x+" "+y+")"},
+      React.createElement("path",{d:"M-9 3Q-12-3-6-8Q1-12 7-6Q13-1 8 6Q1 10-6 7Z"}),
+      React.createElement("path",{d:"M-5-1q2-5 7-5m-5 9 2-1",opacity:.58}));
+  });
+  return React.createElement("div",{className:"of-tray"},
+    React.createElement("svg",{viewBox:"-9 0 115 74","aria-hidden":true,fill:"none",stroke:"currentColor",strokeWidth:1.2,strokeLinecap:"round",strokeLinejoin:"round"},
+      React.createElement("path",{d:"M-5 10L94 9 103 59 1 63ZM-1 15l91-1 8 41-93 3M1 63l2 5 100-4v-5M9 63l8-1m70-1 9-1"}),...dough),
+    React.createElement("div",{className:"of-start"},React.createElement("div",{className:"of-count"},balls+" Teiglinge"),
+      "Beginn", React.createElement("strong",null,fmtDT(start))));
+}
+
+// Mehlsorten. Standard ist Pizzamehl 00. Wassermengen je Mehl sind NICHT gegen eine
+// Quelle geprüft: das Wasser lässt sich pro Rezept und Mehl in Prozentpunkten anpassen.
+const FLOURS = {
+  "00": {short:"00", name:"Pizzamehl Type 00", button:"Pizzamehl 00"},
+  "550": {short:"550", name:"Weizenmehl Type 550", button:"Weizen 550"}
+};
+function FlourPick({flour, setFlour, note}) {
+  return React.createElement("div", {className:"of-flour", role:"group", "aria-label":"Mehl"},
+    React.createElement("span", {className:"pz-stepper-label"}, "Mehl"),
+    React.createElement("div", {className:"of-seg"}, Object.keys(FLOURS).map(k =>
+      React.createElement("button", {key:k, type:"button", "aria-pressed":flour === k, className:flour === k ? "on" : "", onClick:() => setFlour(k)}, FLOURS[k].button))),
+    note && React.createElement("p", {className:"pz-range-help of-flour-note"}, note));
+}
+function WaterAdj({adj, setAdj, help}) {
+  return React.createElement(React.Fragment, null,
+    React.createElement(Stepper, {label:"Wasser anpassen", value:adj, min:-15, max:15, step:1, suffix:"Pkt.", onChange:setAdj}),
+    help && React.createElement("div", {className:"pz-range-help"}, help));
+}
+const fmtCount = ms => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return (d ? d + " T. " : "") + (d || h ? h + ":" : "") + pad(m) + ":" + pad(s);
+};
+function NextCountdown({at, clock}) {
+  const f = React.createElement;
+  const d = new Date(at), diff = at - clock;
+  const sameDay = d.toDateString() === new Date(clock).toDateString();
+  const hm = pad(d.getHours()) + ":" + pad(d.getMinutes()) + " Uhr";
+  return f("div", {className:"of-cd"},
+    f("p", {className:"of-cd-label"}, diff > 0 ? "Nächster Schritt in" : "Nächster Schritt war fällig"),
+    f("p", {className:"of-cd-num", role:"timer"}, diff > 0 ? fmtCount(diff) : "vor " + fmtRel(-diff)),
+    f("p", {className:"of-cd-at"}, diff > 0 ? "Weiter " + (sameDay ? "heute" : DAYS[d.getDay()] + ", " + pad(d.getDate()) + "." + pad(d.getMonth() + 1) + ".") + " um " + hm : "Geplant war " + fmtDT(d)));
+}
+function BakeNow({label, steps, step, setStep, onShift, onFinish}) {
+  const clock = useClock();
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const scopeKey = React.useContext(TimerScope);
+  const timerMap = React.useSyncExternalStore(timerStore.subscribe, timerStore.snapshot);
+  const f = React.createElement;
+  const done = step === "__done";
+  let i = done ? steps.length : steps.findIndex(s => s.title === step);
+  if (i < 0) i = 0;
+  if (done) return f("div", {className:"of-now"},
+    f("p", {className:"of-meta"}, label),
+    f("h2", null, "Fertig"),
+    f("p", {className:"of-detail"}, "Alle Schritte sind durch. Guten Appetit."),
+    f("div", {className:"of-now-actions"},
+      f("button", {type:"button", className:"of-go", onClick:onFinish}, "Abschließen"),
+      f("button", {type:"button", className:"of-sec", onClick:() => setStep(steps[steps.length - 1].title)}, "Zurück zum letzten Schritt")));
+  const s = steps[i], next = steps[i + 1];
+  const diff = s.time ? s.time.getTime() - clock : null;
+  const when = s.time
+    ? (diff > 0 ? "Geplant " + fmtDT(s.time) + ", in " + fmtRel(diff) : "Fällig seit " + fmtDT(s.time) + ", vor " + fmtRel(-diff))
+    : (s.dur ? s.dur + " (Richtwert)" : null);
+  const off = diff !== null && Math.abs(diff) >= 5 * 60000;
+  const tp = s.timer && s.timer.props;
+  const tId = tp ? scopeKey + ":" + (tp.label || tp.minutes) : null;
+  const tEnd = tId && Object.prototype.hasOwnProperty.call(timerMap, tId) ? timerMap[tId] : null;
+  const nextAt = next ? (next.time ? next.time.getTime() : (tEnd !== null ? tEnd : null)) : null;
+  const go = j => { setConfirmEnd(false); setStep(j >= steps.length ? "__done" : steps[j].title); window.scrollTo(0, 0); };
+  return f("div", {className:"of-now", "aria-live":"polite"},
+    f("p", {className:"of-meta"}, label + " · Schritt " + (i + 1) + " von " + steps.length),
+    f("h2", null, s.title),
+    when && f("p", {className:"of-when"}, when),
+    f("p", {className:"of-detail"}, s.detail),
+    s.items && f(Checklist, {id:s.title, items:s.items}),
+    s.timer && f("div", {className:"pz-tl-timer"}, s.timer),
+    s.action && f("div", {className:"pz-tl-action"}, s.action),
+    s.tip && f("details", {className:"pz-step-tip"}, f("summary", null, "Tipp"), f("div", {className:"pz-step-tip-body"}, s.tip)),
+    next && nextAt !== null && f(NextCountdown, {at:nextAt, clock}),
+    next && f("p", {className:"of-next-up"}, f("span", null, "Danach: "), f("strong", null, next.title), next.time ? " · " + fmtDT(next.time) : next.dur ? " · " + next.dur : ""),
+    f("div", {className:"of-now-actions"},
+      f("button", {type:"button", className:"of-go", onClick:() => go(i + 1)}, i + 1 >= steps.length ? "Erledigt, fertig" : "Erledigt, weiter"),
+      off && onShift && f("button", {type:"button", className:"of-sec", onClick:() => onShift(i)}, "Mache ich jetzt, Rest verschieben"),
+      i > 0 && f("button", {type:"button", className:"of-sec", onClick:() => go(i - 1)}, "Zurück zu: " + steps[i - 1].title),
+      f("button", {type:"button", className:"of-linkbtn", onClick:() => confirmEnd ? onFinish() : setConfirmEnd(true)}, confirmEnd ? "Wirklich beenden? Nochmal tippen" : "Ablauf beenden")));
+}
+// Startknopf (Planen) und Heute-Ansicht für ein Rezept. Der aktuelle Schritt wird
+// über seinen Titel gemerkt, damit er auch bei geänderter Planung gefunden wird.
+function bakeUi({key, label, steps, bake, setBake, onToday, onShift, onFinish, canStart = true}) {
+  const mine = !!bake && bake.recipe === key;
+  const start = () => {
+    if (mine) { onToday(); return; }
+    let i0 = 0;
+    const limit = Date.now() + 120000;
+    steps.forEach((s, i) => { if (s.time && s.time.getTime() <= limit) i0 = i; });
+    setBake({recipe:key, step:steps[i0].title});
+    onToday();
+  };
+  const startBtn = React.createElement("button", {type:"button", className:"of-primary", disabled:!canStart, onClick:start},
+    mine ? "Zum laufenden Ablauf" : bake ? "Ablauf starten, ersetzt den laufenden" : "Ablauf starten");
+  const today = mine ? React.createElement(BakeNow, {label, steps, step:bake.step,
+    setStep:s => setBake({recipe:key, step:s}), onShift,
+    onFinish:() => { if (onFinish) onFinish(); checkStore.clear(key + ":"); setBake(null); }}) : null;
+  return {startBtn, today};
+}
 function PoolishCard({
   now,
-  windows
+  windows,
+  view,
+  onPlan,
+  bake,
+  setBake,
+  onToday,
+  flour,
+  setFlour,
+  adj,
+  setAdj
 }) {
   const [balls, setBalls] = usePersistentState("pz_poolish_balls", 5);
   const [ballWeight, setBallWeight] = usePersistentState("pz_poolish_ballweight", 250);
@@ -1012,7 +1234,7 @@ function PoolishCard({
   const poolishWasser = 250 * factor;
   const hefe = 2 * factor;
   const hauptMehl = 508 * factor;
-  const hauptWasser = 204 * factor;
+  const hauptWasser = 204 * factor + adj / 100 * (poolishMehl + hauptMehl);
   const salz = 22 * factor;
   const oel = 15 * factor;
 
@@ -1047,7 +1269,7 @@ function PoolishCard({
   const ingredientRows = [{
     section: "Poolish"
   }, {
-    label: "Mehl (00)",
+    label: "Mehl (" + flour + ")",
     value: poolishMehl
   }, {
     label: "Wasser",
@@ -1059,7 +1281,7 @@ function PoolishCard({
   }, {
     section: "Hauptteig"
   }, {
-    label: "Mehl (00)",
+    label: "Mehl (" + flour + ")",
     value: hauptMehl
   }, {
     label: "Wasser",
@@ -1071,7 +1293,7 @@ function PoolishCard({
     label: "Olivenöl",
     value: oel
   }];
-  const getIngredientText = () => `Pizzateig Poolish, ${balls} Teiglinge à ${fmtG(ballWeight)} g${usedRetard > 0 ? `, ${fmtH(usedRetard)}h Kaltgare` : ""}\n` + `Poolish: ${fmtG(poolishMehl)} g Mehl, ${fmtG(poolishWasser)} g Wasser, ${fmtG(hefe)} g Hefe\n` + `Hauptteig: ${fmtG(hauptMehl)} g Mehl, ${fmtG(hauptWasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl`;
+  const getIngredientText = () => `Pizzateig Poolish, ${balls} Teiglinge à ${fmtG(ballWeight)} g${usedRetard > 0 ? `, ${fmtH(usedRetard)}h Kaltgare` : ""}\n` + `Poolish: ${fmtG(poolishMehl)} g Mehl (${flour}), ${fmtG(poolishWasser)} g Wasser, ${fmtG(hefe)} g Hefe\n` + `Hauptteig: ${fmtG(hauptMehl)} g Mehl (${flour}), ${fmtG(hauptWasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl`;
   const OPTIMAL_RETARD = 48; // Richtwert für guten Geschmack ohne größeren Strukturverlust
 
   const controlsBlock = /*#__PURE__*/React.createElement("div", {
@@ -1083,12 +1305,6 @@ function PoolishCard({
     max: 12,
     onChange: setBalls
   }), /*#__PURE__*/React.createElement(Stepper, {
-    label: "davon einfrieren",
-    value: freeze,
-    min: 0,
-    max: balls,
-    onChange: v => setFreeze(Math.min(v, balls))
-  }), /*#__PURE__*/React.createElement(Stepper, {
     label: "Gewicht je Teigling",
     value: ballWeight,
     min: 200,
@@ -1096,6 +1312,24 @@ function PoolishCard({
     step: 10,
     suffix: "g",
     onChange: setBallWeight
+  }), React.createElement(FlourPick, {
+    flour,
+    setFlour,
+    note: flour === "00" ? null : "Die Mengen sind für Pizzamehl 00 ausgelegt. Bei 550 Wasser unter Weitere Einstellungen anpassen. Nicht gegen eine Quelle geprüft."
+  }), /*#__PURE__*/React.createElement(EatTimeRow, {
+    eatTime: eatTime,
+    setEatTime: setEatTime,
+    availableHours: availableHours
+  }), React.createElement("details",{className:"of-details"},React.createElement("summary",null,"Weitere Einstellungen"), React.createElement(WaterAdj, {
+    adj,
+    setAdj,
+    help: "Punkte beziehen sich auf das Mehl. 0 = Rezept wie berechnet. Richtwert, nicht gegen eine Quelle geprüft."
+  }), /*#__PURE__*/React.createElement(Stepper, {
+    label: "davon einfrieren",
+    value: freeze,
+    min: 0,
+    max: balls,
+    onChange: v => setFreeze(Math.min(v, balls))
   }), /*#__PURE__*/React.createElement(Stepper, {
     label: "Poolish-Dauer",
     value: poolishHours,
@@ -1118,11 +1352,7 @@ function PoolishCard({
   }), startMode && /*#__PURE__*/React.createElement(StartTimeRow, {
     manualStart: manualStart,
     setManualStart: setManualStart
-  }), /*#__PURE__*/React.createElement(EatTimeRow, {
-    eatTime: eatTime,
-    setEatTime: setEatTime,
-    availableHours: availableHours
-  }), startMode ? /*#__PURE__*/React.createElement("button", {
+  })), startMode ? /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "pz-optimalbtn",
     onClick: () => {
@@ -1140,13 +1370,15 @@ function PoolishCard({
         setColdRetardHours(result.retard);
       }
     }
-  }, "Optimaler Termin (48 Std. Kaltgare, 17–18:30 Uhr)"), /*#__PURE__*/React.createElement("button", {
+  }, "Optimaler Termin (48 Std. Kaltgare, 17–18:30 Uhr)"));
+  const resetBtn = React.createElement("button", {
     type: "button",
     className: "pz-resetbtn",
     onClick: () => {
       setBalls(5);
       setBallWeight(250);
       setFreeze(0);
+      setAdj(0);
       setColdRetardHours(0);
       setPoolishHours(12);
       setMixToFormHours(2);
@@ -1155,7 +1387,7 @@ function PoolishCard({
       setStartMode(false);
       setManualStart(new Date());
     }
-  }, "Zurücksetzen"));
+  }, "Zurücksetzen");
   const t2 = roundTime(new Date(start.getTime() + poolishHours * H));
   const t3 = roundTime(new Date(t2.getTime() + mixToFormHours * H));
   const freezeNote = freeze > 0 ? ` ${freeze} davon jetzt einfrieren, nicht erst nach der Reifung.` : "";
@@ -1186,7 +1418,8 @@ function PoolishCard({
     steps = [{
       time: start,
       title: "Poolish ansetzen",
-      detail: `${fmtG(poolishMehl)} g Mehl (00) und ${fmtG(poolishWasser)} g Wasser verrühren, ${fmtG(hefe)} g Hefe einarbeiten. Abgedeckt bei Raumtemperatur reifen lassen.`,
+      detail: "Mehl und Wasser verrühren, Hefe einarbeiten. Abgedeckt bei Raumtemperatur reifen lassen.",
+      items: rowItems(ingredientRows.slice(1, 4)),
       tip: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", null, "Teigtemperatur nach dem Verrühren: Richtwert 24 bis 25 Grad, dann läuft die Gare gleichmäßig. Fertig ist der Poolish, wenn die Oberfläche voller Blasen ist und er leicht in sich zusammenfällt."), /*#__PURE__*/React.createElement(TroubleshootingNote, {
         q: "Kaum Blasen nach der vorgesehenen Zeit?",
         a: "Hefe evtl. zu alt oder Raum zu kühl. Etwas länger warten oder einen wärmeren Ort suchen."
@@ -1194,7 +1427,8 @@ function PoolishCard({
     }, {
       time: t2,
       title: "Hauptteig mischen & kneten",
-      detail: `${fmtG(hauptMehl)} g Mehl, ${fmtG(hauptWasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl zum Poolish geben, verkneten bis glatt und elastisch.`,
+      detail: "Zum Poolish geben, verkneten bis glatt und elastisch.",
+      items: rowItems(ingredientRows.slice(5)),
       timer: /*#__PURE__*/React.createElement(InlineTimer, {
         minutes: 6,
         label: "Timer 6 Min zum Kneten (Maschine)"
@@ -1247,7 +1481,8 @@ function PoolishCard({
     steps = [{
       time: start,
       title: "Poolish ansetzen",
-      detail: `${fmtG(poolishMehl)} g Mehl (00) und ${fmtG(poolishWasser)} g Wasser verrühren, ${fmtG(hefe)} g Hefe einarbeiten. Abgedeckt bei Raumtemperatur reifen lassen.`,
+      detail: "Mehl und Wasser verrühren, Hefe einarbeiten. Abgedeckt bei Raumtemperatur reifen lassen.",
+      items: rowItems(ingredientRows.slice(1, 4)),
       tip: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", null, "Teigtemperatur nach dem Verrühren: Richtwert 24 bis 25 Grad, dann läuft die Gare gleichmäßig. Fertig ist der Poolish, wenn die Oberfläche voller Blasen ist und er leicht in sich zusammenfällt."), /*#__PURE__*/React.createElement(TroubleshootingNote, {
         q: "Kaum Blasen nach der vorgesehenen Zeit?",
         a: "Hefe evtl. zu alt oder Raum zu kühl. Etwas länger warten oder einen wärmeren Ort suchen."
@@ -1255,7 +1490,8 @@ function PoolishCard({
     }, {
       time: t2,
       title: "Hauptteig mischen & kneten",
-      detail: `${fmtG(hauptMehl)} g Mehl, ${fmtG(hauptWasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl zum Poolish geben, verkneten bis glatt und elastisch.`,
+      detail: "Zum Poolish geben, verkneten bis glatt und elastisch.",
+      items: rowItems(ingredientRows.slice(5)),
       timer: /*#__PURE__*/React.createElement(InlineTimer, {
         minutes: 6,
         label: "Timer 6 Min zum Kneten (Maschine)"
@@ -1300,26 +1536,31 @@ function PoolishCard({
       }))
     }];
   }
+  addWaitTimers(steps);
+  // "Mache ich jetzt": Beginn so legen, dass der gewählte Schritt jetzt dran ist.
+  const shiftTo = i => {
+    const offset = steps[i].time.getTime() - start.getTime();
+    setColdRetardHours(usedRetard);
+    setManualStart(new Date(Date.now() - offset));
+    setStartMode(true);
+  };
+  const ui = bakeUi({key:"poolish", label:"Poolish" + " · " + balls + " × " + ballWeight + " g", steps, bake, setBake, onToday, onShift:shiftTo, onFinish:() => setStartMode(false)});
   return /*#__PURE__*/React.createElement("div", {
     className: "pz-card pz-card-poolish"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "pz-card-head"
-  }, /*#__PURE__*/React.createElement("h2", null, "Pizzateig, Poolish"), /*#__PURE__*/React.createElement("p", {
-    className: "pz-card-sub"
-  }, "Für den Ooni Koda 12, Grundrezept ohne Kaltgare.")), controlsBlock, deficit > 0 && /*#__PURE__*/React.createElement(TimeWarning, {
+  }, React.createElement(ViewPane,{view, name:"today"}, ui.today), React.createElement(ViewPane,{view, name:"plan"}, React.createElement("h2", {
+    className: "of-sr"
+  }, "Pizzateig, Poolish"), React.createElement(DoughTray, {balls, start}), deficit > 0 && /*#__PURE__*/React.createElement(TimeWarning, {
     earliestBake: effectiveEatTime
-  }), /*#__PURE__*/React.createElement(RangeControl, {
+  }), ui.startBtn, controlsBlock, React.createElement("details",{className:"of-details"},React.createElement("summary",null,"Kaltgare · "+fmtH(usedRetard)+" Std."),/*#__PURE__*/React.createElement(RangeControl, {
     label: "Kaltgare",
     value: usedRetard,
     min: 0,
     max: Math.max(1, sliderMax),
     onChange: setColdRetardHours,
     help: suggestedRetard > 0 ? `Bis zu ${fmtH(suggestedRetard)} Std. Kaltgare möglich.` : "Ohne Kaltgare bleibt genau die berechnete Zeit übrig."
-  }), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     className: "pz-autoline"
-  }, "Ruhe nach dem Formen: ", /*#__PURE__*/React.createElement("strong", null, fmtH(finalRestHours), " Std."), " ", "(automatisch, passt sich der Kaltgare an)"), /*#__PURE__*/React.createElement("div", {
-    className: "pz-startline"
-  }, "Beginn: ", /*#__PURE__*/React.createElement("strong", null, fmtDT(start))), !inAnyWindow(start, windows) && /*#__PURE__*/React.createElement("div", {
+  }, "Ruhe nach dem Formen: ", /*#__PURE__*/React.createElement("strong", null, fmtH(finalRestHours), " Std."), " ", "(automatisch, passt sich der Kaltgare an)"), !inAnyWindow(start, windows) && /*#__PURE__*/React.createElement("div", {
     className: "pz-timewarn"
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
     size: 12
@@ -1327,26 +1568,36 @@ function PoolishCard({
     className: "pz-timewarn"
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
     size: 12
-  }), " Hauptteig mischen (mit Stretch & Fold) liegt außerhalb der Arbeitszeiten"), /*#__PURE__*/React.createElement("div", {
+  }), " Hauptteig mischen (mit Stretch & Fold) liegt außerhalb der Arbeitszeiten"), React.createElement("p",{className:"pz-card-sub"},"Für den Ooni Koda 12, Grundrezept ohne Kaltgare."), resetBtn), React.createElement(ViewPane,{view,name:"ingredients", caption: balls+" Teiglinge à "+ballWeight+" g"}, /*#__PURE__*/React.createElement("div", {
     className: "pz-section-label"
   }, "Zutaten"), /*#__PURE__*/React.createElement(IngredientTable, {
     rows: ingredientRows
   }), /*#__PURE__*/React.createElement(CopyButton, {
     getText: getIngredientText
-  }, "Zutaten kopieren"), /*#__PURE__*/React.createElement("div", {
+  }, "Zutaten kopieren")), React.createElement(ViewPane,{view,name:"timeline", caption: balls+" Teiglinge à "+ballWeight+" g"}, /*#__PURE__*/React.createElement("div", {
     className: "pz-section-label"
   }, "Ablauf"), /*#__PURE__*/React.createElement(Timeline, {
     steps: steps,
-    now: now
+    now: now,
+    onPlan
   }), /*#__PURE__*/React.createElement(FreezeBox, {
     count: freeze
   }), /*#__PURE__*/React.createElement(ReminderBox, {
     steps: steps
-  }));
+  })));
 }
 function SauerteigCard({
   now,
-  windows
+  windows,
+  view,
+  onPlan,
+  bake,
+  setBake,
+  onToday,
+  flour,
+  setFlour,
+  adj,
+  setAdj
 }) {
   const [balls, setBalls] = usePersistentState("pz_sauer_balls", 2);
   const [ballWeight, setBallWeight] = usePersistentState("pz_sauer_ballweight", 250);
@@ -1360,7 +1611,7 @@ function SauerteigCard({
   const factor = balls * ballWeight / (2 * 250);
   const mehl = 265 * factor;
   const anstellgut = 76 * factor;
-  const wasser = 144 * factor;
+  const wasser = 144 * factor + adj / 100 * mehl;
   const salz = 8.8 * factor;
   const oel = 6.1 * factor;
   const SD_RETARD_CAP = 72;
@@ -1375,7 +1626,7 @@ function SauerteigCard({
   const start = startMode ? roundTime(manualStart) : roundTime(new Date((deficit > 0 ? new Date(now.getTime() + minTotal * H) : eatTime).getTime() - (9 + usedRetard + restHours) * H));
   const effectiveEatTime = startMode ? roundTime(new Date(start.getTime() + sdTotalFor(usedRetard) * H)) : roundTime(deficit > 0 ? new Date(now.getTime() + minTotal * H) : eatTime);
   const ingredientRows = [{
-    label: "Mehl",
+    label: "Mehl (" + flour + ")",
     value: mehl
   }, {
     label: "Aktives Anstellgut",
@@ -1390,7 +1641,7 @@ function SauerteigCard({
     label: "Olivenöl",
     value: oel
   }];
-  const getIngredientText = () => `Pizzateig Sauerteig, ${balls} Teiglinge à ${fmtG(ballWeight)} g, ${fmtH(usedRetard)}h Kaltgare\n` + `${fmtG(mehl)} g Mehl, ${fmtG(anstellgut)} g Anstellgut, ${fmtG(wasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl`;
+  const getIngredientText = () => `Pizzateig Sauerteig, ${balls} Teiglinge à ${fmtG(ballWeight)} g, ${fmtH(usedRetard)}h Kaltgare\n` + `${fmtG(mehl)} g Mehl (${flour}), ${fmtG(anstellgut)} g Anstellgut, ${fmtG(wasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl`;
   const OPTIMAL_RETARD = 48; // Richtwert für guten Geschmack ohne größeren Strukturverlust
 
   const controlsBlock = /*#__PURE__*/React.createElement("div", {
@@ -1402,12 +1653,6 @@ function SauerteigCard({
     max: 12,
     onChange: setBalls
   }), /*#__PURE__*/React.createElement(Stepper, {
-    label: "davon einfrieren",
-    value: freeze,
-    min: 0,
-    max: balls,
-    onChange: v => setFreeze(Math.min(v, balls))
-  }), /*#__PURE__*/React.createElement(Stepper, {
     label: "Gewicht je Teigling",
     value: ballWeight,
     min: 200,
@@ -1415,6 +1660,24 @@ function SauerteigCard({
     step: 10,
     suffix: "g",
     onChange: setBallWeight
+  }), React.createElement(FlourPick, {
+    flour,
+    setFlour,
+    note: flour === "00" ? null : "Die Mengen sind für Pizzamehl 00 ausgelegt. Bei 550 Wasser unter Weitere Einstellungen anpassen. Nicht gegen eine Quelle geprüft."
+  }), /*#__PURE__*/React.createElement(EatTimeRow, {
+    eatTime: eatTime,
+    setEatTime: setEatTime,
+    availableHours: availableHours
+  }), React.createElement("details",{className:"of-details"},React.createElement("summary",null,"Weitere Einstellungen"), React.createElement(WaterAdj, {
+    adj,
+    setAdj,
+    help: "Punkte beziehen sich auf das Mehl. 0 = Rezept wie berechnet. Richtwert, nicht gegen eine Quelle geprüft."
+  }), /*#__PURE__*/React.createElement(Stepper, {
+    label: "davon einfrieren",
+    value: freeze,
+    min: 0,
+    max: balls,
+    onChange: v => setFreeze(Math.min(v, balls))
   }), /*#__PURE__*/React.createElement(Stepper, {
     label: "Ruhe nach Kühlschrank",
     value: restHours,
@@ -1437,11 +1700,7 @@ function SauerteigCard({
   }), startMode && /*#__PURE__*/React.createElement(StartTimeRow, {
     manualStart: manualStart,
     setManualStart: setManualStart
-  }), /*#__PURE__*/React.createElement(EatTimeRow, {
-    eatTime: eatTime,
-    setEatTime: setEatTime,
-    availableHours: availableHours
-  }), startMode ? /*#__PURE__*/React.createElement("button", {
+  })), startMode ? /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "pz-optimalbtn",
     onClick: () => {
@@ -1459,13 +1718,15 @@ function SauerteigCard({
         setColdRetardHours(result.retard);
       }
     }
-  }, "Optimaler Termin (48 Std. Kaltgare, 17–18:30 Uhr)"), /*#__PURE__*/React.createElement("button", {
+  }, "Optimaler Termin (48 Std. Kaltgare, 17–18:30 Uhr)"));
+  const resetBtn = React.createElement("button", {
     type: "button",
     className: "pz-resetbtn",
     onClick: () => {
       setBalls(2);
       setBallWeight(250);
       setFreeze(0);
+      setAdj(0);
       setColdRetardHours(24);
       setRestHours(1.5);
       setPreheatMinutes(45);
@@ -1473,7 +1734,7 @@ function SauerteigCard({
       setStartMode(false);
       setManualStart(new Date());
     }
-  }, "Zurücksetzen"));
+  }, "Zurücksetzen");
   const t2 = roundTime(new Date(start.getTime() + 9 * H));
   const t3 = roundTime(new Date(t2.getTime() + usedRetard * H));
   const freezeNote = freeze > 0 ? ` ${freeze} davon jetzt einfrieren, nicht erst nach der Reifung.` : "";
@@ -1501,7 +1762,8 @@ function SauerteigCard({
   const steps = [{
     time: start,
     title: "Hauptteig kneten",
-    detail: `${fmtG(mehl)} g Mehl, ${fmtG(anstellgut)} g aktives Anstellgut, ${fmtG(wasser)} g Wasser, ${fmtG(salz)} g Salz, ${fmtG(oel)} g Öl verkneten bis glatt und elastisch, danach 9 Std. bei Raumtemperatur gären lassen.`,
+    detail: "Alles verkneten bis glatt und elastisch, danach 9 Std. bei Raumtemperatur gären lassen.",
+    items: rowItems(ingredientRows),
     timer: /*#__PURE__*/React.createElement(InlineTimer, {
       minutes: 6,
       label: "Timer 6 Min zum Kneten (Maschine)"
@@ -1557,17 +1819,24 @@ function SauerteigCard({
       a: "Mehr Mehl oder Grieß auf den Peel, zügig und in einer Bewegung auf den Stein schieben."
     }))
   }];
+  addWaitTimers(steps);
+  // "Mache ich jetzt": Beginn so legen, dass der gewählte Schritt jetzt dran ist.
+  const shiftTo = i => {
+    const offset = steps[i].time.getTime() - start.getTime();
+    setColdRetardHours(usedRetard);
+    setManualStart(new Date(Date.now() - offset));
+    setStartMode(true);
+  };
+  const ui = bakeUi({key:"sauer", label:"Sauerteig" + " · " + balls + " × " + ballWeight + " g", steps, bake, setBake, onToday, onShift:shiftTo, onFinish:() => setStartMode(false)});
   return /*#__PURE__*/React.createElement("div", {
     className: "pz-card pz-card-sauer"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "pz-card-head"
-  }, /*#__PURE__*/React.createElement("h2", null, "Pizzateig, Sauerteig"), /*#__PURE__*/React.createElement("p", {
-    className: "pz-card-sub"
-  }, "Für den Ooni Koda 12, Weizensauerteig.")), /*#__PURE__*/React.createElement("div", {
-    className: "pz-note"
-  }, "Voraussetzung: aktives Anstellgut, im Idealfall 4 bis 8 Std. vorher aufgefrischt."), controlsBlock, deficit > 0 && /*#__PURE__*/React.createElement(TimeWarning, {
+  }, React.createElement(ViewPane,{view, name:"today"}, ui.today), React.createElement(ViewPane,{view, name:"plan"}, React.createElement("h2", {
+    className: "of-sr"
+  }, "Pizzateig, Sauerteig"), React.createElement(DoughTray, {balls, start}), deficit > 0 && /*#__PURE__*/React.createElement(TimeWarning, {
     earliestBake: effectiveEatTime
-  }), /*#__PURE__*/React.createElement(RangeControl, {
+  }), ui.startBtn, /*#__PURE__*/React.createElement("div", {
+    className: "pz-note"
+  }, "Voraussetzung: aktives Anstellgut, im Idealfall 4 bis 8 Std. vorher aufgefrischt."), controlsBlock, React.createElement("details",{className:"of-details"},React.createElement("summary",null,"Kaltgare · "+fmtH(usedRetard)+" Std."),/*#__PURE__*/React.createElement(RangeControl, {
     label: "Kaltgare",
     value: usedRetard,
     min: 0,
@@ -1575,39 +1844,159 @@ function SauerteigCard({
     onChange: setColdRetardHours,
     help: usedRetard === 24 ? "24 Std. ist ein bewährter Ausgangswert." : usedRetard < 12 ? undefined : "Zwischen 12 und 24 Std. ist üblich.",
     warn: usedRetard < 12 ? "Unter 12 Std. bringt meist noch wenig zusätzlichen Geschmack." : usedRetard > 24 ? "Über 24 Std. bringt mehr Säure, aber auch mehr Risiko für einen weicheren Teig." : undefined
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "pz-startline"
-  }, "Beginn: ", /*#__PURE__*/React.createElement("strong", null, fmtDT(start))), !inAnyWindow(start, windows) && /*#__PURE__*/React.createElement("div", {
+  })), !inAnyWindow(start, windows) && /*#__PURE__*/React.createElement("div", {
     className: "pz-timewarn"
   }, /*#__PURE__*/React.createElement(AlertTriangle, {
     size: 12
-  }), " Beginn liegt außerhalb der Arbeitszeiten, ungünstig zum Ansetzen"), /*#__PURE__*/React.createElement("div", {
+  }), " Beginn liegt außerhalb der Arbeitszeiten, ungünstig zum Ansetzen"), React.createElement("p",{className:"pz-card-sub"},"Für den Ooni Koda 12, Weizensauerteig."), resetBtn), React.createElement(ViewPane,{view,name:"ingredients", caption: balls+" Teiglinge à "+ballWeight+" g"}, /*#__PURE__*/React.createElement("div", {
     className: "pz-section-label"
   }, "Zutaten"), /*#__PURE__*/React.createElement(IngredientTable, {
     rows: ingredientRows
   }), /*#__PURE__*/React.createElement(CopyButton, {
     getText: getIngredientText
-  }, "Zutaten kopieren"), /*#__PURE__*/React.createElement("div", {
+  }, "Zutaten kopieren")), React.createElement(ViewPane,{view,name:"timeline", caption: balls+" Teiglinge à "+ballWeight+" g"}, /*#__PURE__*/React.createElement("div", {
     className: "pz-section-label"
   }, "Ablauf"), /*#__PURE__*/React.createElement(Timeline, {
     steps: steps,
-    now: now
+    now: now,
+    onPlan
   }), /*#__PURE__*/React.createElement(FreezeBox, {
     count: freeze
   }), /*#__PURE__*/React.createElement(ReminderBox, {
     steps: steps
+  })));
+}
+// Eine Quelle für die Blechpizza-Dauern: Übersicht (Planen) und Ablauf lesen
+// beide hieraus. Werte in Minuten, "perTray" wird mit der Blechzahl multipliziert.
+const BLECH_STEPS = [
+  {title:"Teig kneten", min:10, max:10, timer:10, timerLabel:"Timer 10 Min zum Kneten"},
+  {title:"Gehen lassen", min:90, max:120, timer:90, timerLabel:"Timer 90 Min, dann Teig prüfen"},
+  {title:"Aufs Blech ziehen", min:20, max:30, timer:20, timerLabel:"Timer 20 Min Entspannen"},
+  {title:"Belegen und backen", min:14, max:20, perTray:true, timer:14, timerLabel:"Timer 14 Min, dann prüfen"}
+];
+const BLECH_TEMP = 240;
+const BLECH_FLOUR_PER_1200 = { thin: 320, classic: 400, thick: 480 };
+const blechRange = (step, count) => {
+  const k = step.perTray ? count : 1;
+  return step.min === step.max ? step.min * k : step.min * k + "–" + step.max * k;
+};
+function BlechPizza({view, onPlan, bake, setBake, onToday, flour, setFlour, adj, setAdj}) {
+  const [width, setWidth] = usePersistentState("pz_tray_width", "30");
+  const [length, setLength] = usePersistentState("pz_tray_length", "40");
+  const [count, setCount] = usePersistentState("pz_tray_count", "1");
+  const [base, setBase] = usePersistentState("pz_tray_base", "classic");
+  // Nur ganze Zahlen im erlaubten Bereich, sonst wird nichts berechnet.
+  const valid = (value, min, max) =>
+    /^\d{1,3}$/.test(String(value).trim()) && Number(value) >= min && Number(value) <= max;
+  const ready = valid(width, 15, 60) && valid(length, 15, 60) && valid(count, 1, 8);
+  const n = Number(count), w = Number(width), l = Number(length);
+  // intern ungerundet, gerundet wird nur bei der Anzeige
+  const flourG = (BLECH_FLOUR_PER_1200[base] || BLECH_FLOUR_PER_1200.classic) * (w * l / 1200) * n;
+  const grams = value => value.toLocaleString("de-DE", {maximumFractionDigits: value < 10 ? 1 : 0}) + " g";
+  const flourName = FLOURS[flour].name;
+  const waterPct = 65 + adj; // Richtwert 65 % (Vorgabe für 550), je Mehl anpassbar
+  const ingredients = [
+    {label:flourName, value:flourG},
+    {label:"Wasser", value:flourG * waterPct / 100},
+    {label:"Salz", value:flourG * .02},
+    {label:"Olivenöl", value:flourG * .025},
+    {label:"Trockenhefe", value:flourG * .007}
+  ].map(row => ({...row, text:grams(row.value), warn: row.label === "Trockenhefe" && row.value < 1}));
+  const amount = name => grams(ingredients.find(row => row.label === name).value);
+  const totalMin = BLECH_STEPS.reduce((sum, step) => sum + step.min * (step.perTray ? n : 1), 0);
+  const totalMax = BLECH_STEPS.reduce((sum, step) => sum + step.max * (step.perTray ? n : 1), 0);
+  const f = React.createElement;
+  const numberField = (label, value, min, max, setter) =>
+    f("label", null, label, f("input", {type:"number", inputMode:"numeric", min, max, step:1, value,
+      "aria-invalid": !valid(value, min, max) || undefined,
+      onChange: event => setter(event.target.value)}));
+  const invalid = f("p",{role:"status",className:"pz-timewarn"},f(AlertTriangle,{size:12}),
+    f("span",null,"Bitte gib Innenmaße von 15 bis 60 cm und 1 bis 8 Bleche ein."));
+  const detailFor = step => {
+    if (!ready) return null;
+    return null;
+  };
+  const textFor = {
+    "Teig kneten":"Mehl, Hefe, Wasser und Salz mischen. Öl dazugeben und kneten, bis der Teig glatt und elastisch ist.",
+    "Gehen lassen":"Abgedeckt bei Raumtemperatur ruhen lassen, bis der Teig sichtbar aufgegangen ist.",
+    "Aufs Blech ziehen":"Teig gleichmäßig auf die leicht geölten Bleche verteilen. Bis in die Ecken ziehen. Zieht er sich zusammen, kurz entspannen lassen und erneut ziehen. Den Ofen währenddessen vorheizen.",
+    "Belegen und backen":"Nach Wunsch belegen und die Bleche nacheinander bei "+BLECH_TEMP+" °C Ober-/Unterhitze backen. Ab Minute 14 prüfen, ob Rand und Unterseite goldbraun sind."
+  };
+  const bakeSteps = BLECH_STEPS.map(step => ({
+    title: step.title,
+    dur: blechRange(step, ready ? n : 1) + " Min.",
+    detail: (detailFor(step) || textFor[step.title]) + (step.perTray && ready && n > 1 ? " " + n + " Bleche nacheinander, je " + blechRange(step, 1) + " Min." : ""),
+    timer: f(InlineTimer, {minutes:step.timer, label:step.timerLabel}),
+    items: ready && step.title === "Teig kneten" ? ingredients.map(r => ({label:r.label, text:r.text})) : undefined
   }));
+  const ui = bakeUi({key:"blech", label:"Blechpizza · " + FLOURS[flour].short + " · " + count + " × " + width + " × " + length + " cm", steps:bakeSteps, bake, setBake, onToday, canStart:ready});
+  return f("section", {className:"pz-card of-blech"},
+    f(ViewPane,{view,name:"today"}, ui.today),
+    f(ViewPane,{view,name:"plan"}, f("h2", {className:"of-sr"}, "Blechpizza"),
+    f("div", {className:"of-tray"},
+      f("svg", {viewBox:"0 0 124 75", "aria-hidden":true, fill:"none", stroke:"currentColor", strokeWidth:1.25, strokeLinejoin:"round",strokeLinecap:"round"},
+        f("path",{d:"M6 15l102-5 13 47L15 66Zm5 4 94-5 10 39-96 9Zm9 5 80-5 9 29-86 8Zm-8 40 4 6 104-9 1-4M21 32l1-5m78 1 3 4m-80 18 5 1m70-6 6-2"}),
+        f("path",{d:"M33 32q-4 5 1 7t5-5z m18 11q-3 4 2 6t6-5z m12-18q-6 4-2 8t8-3z m22 12q-4 5 0 7t7-4z M42 42l3-4m28 4 3 3m14-16 4-2"})),
+      f("div",{className:"of-start"},f("div",{className:"of-count"}, "Ober-/Unterhitze"),
+        f("strong",null,BLECH_TEMP+" °C"),"Ca. "+blechRange(BLECH_STEPS[3],1)+" Min. pro Blech", ready && f("div",null,"Insgesamt ca. "+totalMin+"–"+totalMax+" Min."))),
+    ui.startBtn,
+    f("div",{className:"pz-controls of-blech-controls"},
+      numberField("Anzahl Bleche",count,1,8,setCount),
+      f("label",null,"Boden",f("select",{value:base,onChange:event=>setBase(event.target.value)},
+        f("option",{value:"thin"},"Dünn"),f("option",{value:"classic"},"Klassisch"),f("option",{value:"thick"},"Dicker")))),
+    f("details",{className:"of-details"},f("summary",null,"Blechgröße · "+width+" × "+length+" cm"),
+      f("div",{className:"of-blech-controls"},numberField("Breite innen (cm)",width,15,60,setWidth),
+      numberField("Länge innen (cm)",length,15,60,setLength))),
+    f(FlourPick,{flour,setFlour,note: flour === "00" ? "Wasseranteil " + waterPct + " %: Richtwert aus deiner Vorgabe für 550, für 00 nicht geprüft. Unter Wasser anpassbar." : null}),
+    f("details",{className:"of-details"},f("summary",null,"Wasser · "+waterPct+" % vom Mehl"),
+      f(WaterAdj,{adj,setAdj,help:"Basis 65 %. Die Anpassung gilt nur für das gewählte Mehl."})),
+    !ready && invalid,
+    f("p",{className:"pz-card-sub"},"Hefeteig für den Haushaltsofen, mit Gare am selben Tag. Richtwerte.")),
+    f(ViewPane,{view,name:"ingredients",caption:count+" × "+width+" × "+length+" cm"},
+    ready ? f(React.Fragment,null,
+      f("h3",{className:"pz-section-label"},"Zutaten"),
+      f(IngredientTable,{rows:ingredients}),
+      f(CopyButton,{getText:()=>["Blechpizza, "+count+" × "+width+" × "+length+" cm",...ingredients.map(row=>row.label+" · "+row.text)].join("\n")},"Zutaten kopieren"))
+      : invalid),
+    f(ViewPane,{view,name:"timeline",caption:count+" × "+width+" × "+length+" cm"+(ready?" · insgesamt ca. "+totalMin+"–"+totalMax+" Min.":"")}, f("h3",{className:"pz-section-label"},"Ablauf"),
+    f("div",{className:"pz-timeline"},BLECH_STEPS.map(step=>f("div",{className:"pz-tl-row",key:step.title},
+      f("div",{className:"pz-tl-content"},f("div",{className:"pz-tl-time"},blechRange(step,n>0&&ready?n:1)+" Min."),
+        f("div",{className:"pz-tl-title"},step.title),
+        f("div",{className:"pz-tl-detail"},detailFor(step)||textFor[step.title]),
+        ready && step.title === "Teig kneten" && f(Checklist,{id:step.title,items:ingredients.map(r=>({label:r.label,text:r.text}))}),
+        f("div",{className:"pz-tl-timer"},f(InlineTimer,{minutes:step.timer,label:step.timerLabel})),
+        step.perTray && ready && n>1 && f("div",{className:"pz-tl-detail"},blechRange(step,1)+" Min. pro Blech, "+n+" Bleche nacheinander.")))))));
+}
+
+function ViewPane({view,name,caption,children}) {
+  const nav = React.useContext(AppCtx);
+  const head = caption && (name === "ingredients" || name === "timeline")
+    ? React.createElement("div",{className:"of-capline"},
+        React.createElement("p",{className:"of-caption"}, (nav.recipe ? nav.recipe + " · " : "") + caption),
+        nav.goPlan && React.createElement("button",{type:"button",className:"of-linkbtn",onClick:nav.goPlan},"Rezept ändern"))
+    : caption && React.createElement("p",{className:"of-caption"},caption);
+  return React.createElement("section",{hidden:view!==name}, head, children);
 }
 function PizzaRechner() {
+  const [view,setView]=useState("today");
+  const moveTo = next => { setView(next); window.scrollTo(0,0); };
   const [tab, setTab] = usePersistentState("pz_tab", "poolish");
   const [windows, setWindows] = usePersistentState("pz_windows", [[6, 7], [16, 21]]);
+  const [bake, setBake] = usePersistentState("pz_bake", null);
+  const [flour, setFlourRaw] = usePersistentState("pz_flour", "00");
+  const flourKey = FLOURS[flour] ? flour : "00";
+  const [adjMap, setAdjMap] = usePersistentState("pz_wateradj", {});
+  const flourProps = rec => ({flour: flourKey, setFlour: setFlourRaw, adj: Number(adjMap[rec + "_" + flourKey]) || 0,
+    setAdj: v => setAdjMap(m => Object.assign({}, m, {[rec + "_" + flourKey]: v}))});
   const now = new Date();
-  return /*#__PURE__*/React.createElement("div", {
+  const recipeName = tab === "poolish" ? "Poolish" : tab === "sauerteig" ? "Sauerteig" : "Blechpizza";
+  const navCtx = {goPlan: () => moveTo("plan"), recipe: recipeName};
+  const hiddenCard = key => view === "today" ? !(bake && bake.recipe === key) : tab !== (key === "sauer" ? "sauerteig" : key);
+  return React.createElement(AppCtx.Provider, {value: navCtx}, /*#__PURE__*/React.createElement("div", {
     className: "pz-app"
   }, /*#__PURE__*/React.createElement("style", null, `
-        @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap');
         .pz-app {
-          --bg: #FFF7EA;
+          --bg: #E9E4DB;
           --card: #FFFFFF;
           --ink: #201812;
           --sub: #8C7256;
@@ -1847,38 +2236,206 @@ function PizzaRechner() {
         .pz-reminderlist { list-style: none; padding: 0; margin: 8px 0 0 0; display: flex; flex-direction: column; gap: 4px; }
         .pz-reminderlist li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
         .pz-reminderlist-time { color: var(--sub); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+        .pz-app {
+          --bg:#E9E4DB; --card:#E9E4DB; --ink:#302A26; --sub:#5B5149;
+          --line:#8B7F72; --poolish:#8B3029; --sauer:#8B3029; --pop:#8B3029;
+          --freeze:#46555E; --freeze-soft:#DCE0DF; --warn:#8B3029; --warn-soft:#E7D2C9;
+          --stone:#D6CEC2;
+          font: 16px/1.5 system-ui,sans-serif; max-width: 540px;
+        }
+        .pz-app *, .pz-app *::before, .pz-app *::after { box-sizing:border-box; }
+        .pz-app button, .pz-app input, .pz-app summary { min-height:44px; }
+        .pz-app button { min-width:44px; }
+        .pz-app :focus-visible { outline:2px solid var(--sauer); outline-offset:3px; }
+        .pz-app ::selection { color:var(--bg); background:var(--ink); }
+        .pz-brand { justify-content:space-between; flex-direction:row-reverse; border-bottom:1px solid var(--ink); margin:0; padding:.2rem 0 .75rem; color:var(--sauer); }
+        .pz-brand-name { font: bold clamp(3.2rem, 14vw, 5rem)/.94 Georgia,serif; letter-spacing:-.065em; color:var(--ink); background:none; filter:none; }
+        .pz-tabs { gap:0; background:none; padding:0; border-radius:0; border-bottom:1px solid var(--line); margin:0 0 .55rem; }
+        .pz-tab { font:700 1.13rem Georgia,serif; border-radius:0; padding:.8rem .25rem; }
+        .pz-tab-active-poolish,.pz-tab-active-sauer { background:none; color:var(--sauer); box-shadow:inset 0 -3px var(--sauer); }
+        .pz-card,.pz-card-sauer { padding:0; border:none; background:none; border-radius:0; box-shadow:none; }
+        .pz-card-head { margin-top:.85rem; }
+        .pz-app h2 { font:bold clamp(1.65rem,7vw,2.3rem)/1.05 Georgia,serif; letter-spacing:-.043em; }
+        .pz-card-sub { font-size:.9rem; margin:.4rem 0 .8rem; }
+        .of-tray { display:grid; grid-template-columns:minmax(82px,38%) minmax(0,1fr); gap:clamp(.55rem,4vw,1.4rem); align-items:center; border-block:1px solid var(--line); padding:.9rem .7rem; background:var(--stone); margin:0 0 1.15rem; }
+        .of-tray svg { width:100%; max-height:125px; color:var(--sauer); }
+        .of-start { font-size:.88rem; color:var(--sub); }
+        .of-start strong { display:block; color:var(--ink); font:bold clamp(1.13rem,5vw,1.55rem)/1.15 Georgia,serif; font-variant-numeric:tabular-nums; }
+        .of-count { font-size:.76rem; font-weight:750; color:var(--sauer); margin:0 0 .15rem; }
+        .pz-controls,.pz-range,.pz-note { padding:.35rem 0 .75rem; background:none; border-radius:0; border-bottom:1px solid var(--line); }
+        .pz-stepper-label,.pz-range-head,.pz-eattime-label,.pz-eattime { font-size:.95rem; }
+        .pz-stepper-btn,.pz-eattime input, .pz-copy-btn,.pz-timerbtn,.pz-modebtn,.pz-window-row input,.pz-earlyadjust-btns button { border-radius:2px 4px 3px 2px; }
+        .pz-optimalbtn { background:var(--sauer); color:var(--bg); border-radius:2px 4px 3px 2px; box-shadow:none; font:700 .94rem system-ui,sans-serif; }
+        .pz-optimalbtn::after { display:none; }
+        .pz-section-label { color:var(--ink); font:bold 1.55rem Georgia,serif; text-transform:none; letter-spacing:0; margin:1.35rem 0 .45rem; }
+        .pz-ingredients td { border-bottom:1px dotted var(--line); }
+        .pz-range-value { font:700 1rem system-ui,sans-serif; color:var(--sauer); background:none; font-variant-numeric:tabular-nums; }
+        .pz-range-input { height:44px; accent-color:var(--sauer); }
+        .pz-range-input::-webkit-slider-runnable-track { height:3px; background:var(--line); box-shadow:none; }
+        .pz-range-input::-moz-range-track { height:3px; background:var(--line); box-shadow:none; }
+        .pz-range-input::-webkit-slider-thumb { width:44px; height:44px; margin-top:-20px; border:0; box-shadow:none; background:radial-gradient(circle,var(--bg) 24%,var(--sauer) 26% 44%,transparent 47%); }
+        .pz-range-input::-moz-range-thumb { width:44px; height:44px; border:0; box-shadow:none; background:radial-gradient(circle,var(--bg) 24%,var(--sauer) 26% 44%,transparent 47%); }
+        .pz-windows { margin-bottom:.25rem; border-bottom:1px dotted var(--line); }
+        .pz-windows summary,.pz-step-tip summary { align-content:center; }
+        .pz-tl-marker { display:none; }
+        .pz-tl-row { display:block; border-top:1px solid var(--line); }
+        .pz-tl-content { display:grid; grid-template-columns:minmax(82px,24%) minmax(0,1fr); column-gap:.75rem; padding:.65rem 0; }
+        .pz-tl-content>* { grid-column:2; }
+        .pz-tl-content>.pz-tl-time { grid-column:1; grid-row:1 / span 6; font-size:.83rem; }
+        .pz-tl-title { font:bold 1.2rem Georgia,serif; }
+        .pz-tl-row:not(:has(.pz-tl-dot-past)):not(.pz-tl-row:not(:has(.pz-tl-dot-past)) ~ .pz-tl-row) :is(.pz-tl-title,.pz-tl-time) { color:var(--sauer); font-weight:700; }
+        .pz-reminderbox,.pz-freezebox,.pz-timewarn { border-radius:0; }
+        @media(max-width:360px) { .pz-eattime {flex-wrap:wrap;} .pz-stepper-controls {gap:.2rem;} .pz-stepper-value {min-width:32px;} }
+
+        .of-blech-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+        .of-blech-controls label { display:grid; gap:.2rem; font-size:.9rem; }
+        .of-blech-controls input,.of-blech-controls select { width:100%; min-height:44px; border:1px solid var(--line); border-radius:3px; padding:.45rem; font:inherit; color:var(--ink); background:var(--bg); }
+        .of-blech .pz-tl-title,.of-blech .pz-tl-time { color:var(--ink) !important; }
+        #root { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+        .pz-brand { padding:0 0 .45rem; }
+        .pz-brand-name { font-size:clamp(2.3rem,10vw,3.5rem); }
+        .pz-brand svg { width:44px; height:36px; }
+        .of-tray { grid-template-columns:minmax(64px,25%) minmax(0,1fr); padding:.55rem .65rem; margin-bottom:.65rem; }
+        .of-tray svg { max-height:75px; }
+        .pz-card-head { margin-top:.55rem; }
+        .pz-card-sub { margin:.15rem 0 .45rem; }
+        .pz-controls { gap:.3rem; }
+        .pz-stepper { min-height:44px; }
+        .pz-stepper-btn { height:44px; }
+        .of-caption { font-size:.9rem; color:var(--sub); margin:.7rem 0 .3rem; }
+        .of-details { border-bottom:1px dotted var(--line); }
+        .of-details>summary { cursor:pointer; align-content:center; font-size:.92rem; }
+        .of-show-plan { background:transparent; border:1px solid var(--line); color:var(--ink); font:inherit; padding:.3rem .7rem; margin-bottom:.35rem; }
+        .of-next-only .pz-tl-row:not(.of-next):not(:has(.pz-timer-running)) { display:none; }
+        .of-nav { position:fixed; z-index:2; inset:auto 0 0; display:grid; grid-template-columns:repeat(4,1fr);
+          max-width:572px; margin:auto; background:var(--bg); border-top:1px solid var(--line);
+          padding:0 max(.5rem,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.5rem,env(safe-area-inset-left)); }
+        .of-nav button { display:grid; justify-items:center; gap:.1rem; background:transparent;
+          border:0; border-top:3px solid transparent; color:var(--sub); padding:.3rem; font:650 .84rem system-ui,sans-serif; min-height:58px; }
+        .of-nav button[aria-current] { border-top-color:var(--sauer); color:var(--sauer); background:var(--stone); }
+        .pz-windows { margin-top:.5rem; }
+        .of-flour { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:.2rem .8rem; padding:.2rem 0; }
+        .of-seg { display:grid; grid-template-columns:1fr 1fr; }
+        .of-seg button { border:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; font-size:.95rem; padding:.4rem .5rem; }
+        .of-seg button:first-child { border-radius:2px 0 0 2px; }
+        .of-seg button:last-child { border-radius:0 4px 3px 0; border-left:0; }
+        .of-seg button.on { background:var(--sauer); border-color:var(--sauer); color:var(--bg); font-weight:700; }
+        .of-flour-note { grid-column:1 / -1; margin:0 !important; }
+        .pz-checks { list-style:none; margin:.5rem 0 .3rem; padding:0; }
+        .pz-checks li { border-bottom:1px dotted var(--line); }
+        .pz-checks button { display:grid; grid-template-columns:1.6rem minmax(0,1fr) auto; align-items:center; gap:.5rem; width:100%; min-height:44px; padding:.35rem 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+        .pz-checks .box { width:1.2rem; height:1.2rem; border:2px solid currentColor; border-radius:2px; display:grid; place-items:center; }
+        .pz-checks .amount { font-weight:700; font-variant-numeric:tabular-nums; }
+        .pz-checks button.done { color:var(--sub); text-decoration:line-through; }
+        .pz-checks button.done .box { background:var(--sauer); border-color:var(--sauer); color:var(--bg); text-decoration:none; }
+        .pz-checks-wrap .of-linkbtn { margin:0 0 .3rem; }
+        .of-primary { display:block; width:100%; margin:.2rem 0 .7rem; border:0; background:var(--sauer); color:var(--bg); font:700 1.02rem system-ui,sans-serif; border-radius:2px 4px 3px 2px; padding:.6rem 1rem; min-height:48px; }
+        .of-primary:disabled { opacity:.45; }
+        .pz-optimalbtn { background:transparent !important; color:var(--sauer) !important; border:1px solid var(--sauer) !important; }
+        .of-capline { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+        .of-capline .of-caption { margin:.4rem 0 .2rem; }
+        .of-linkbtn { border:0; background:none; color:var(--sauer); text-decoration:underline; font:inherit; font-size:.9rem; padding:0 .3rem; cursor:pointer; }
+        .of-nav button { position:relative; }
+        .of-idle { padding:1.4rem 0 1rem; }
+        .of-idle p { color:var(--sub); margin:.2rem 0 1rem; }
+        .of-now { --bg:#302A26; --card:#302A26; --ink:#E9E4DB; --sub:#D3CABD; --line:#95897C; --sauer:#F2C3B3; --stone:#443B35;
+          background:#302A26; color:#E9E4DB; padding:1rem 1rem 1.1rem; margin:.7rem 0 1rem; }
+        .of-now .of-meta { margin:0 0 .5rem; font-size:.85rem; color:var(--sub); }
+        .of-now h2 { margin:0 0 .5rem; font:bold clamp(1.8rem,8.5vw,2.4rem)/1.06 Georgia,serif; letter-spacing:-.03em; }
+        .of-now .of-when { margin:0 0 .7rem; font-weight:700; font-variant-numeric:tabular-nums; }
+        .of-now .of-detail { margin:0 0 .7rem; }
+        .of-now .pz-trouble-note { border:1px solid var(--line); }
+        .of-now .pz-timerbtn, .of-now .pz-timer-stop { color:var(--ink); }
+        .of-now .pz-timer-running, .of-now .pz-timer-done { color:var(--ink); font-size:1.25rem; }
+        .of-cd { margin:1rem 0 0; padding:.8rem 0 .2rem; border-top:1px solid var(--line); }
+        .of-cd p { margin:0; }
+        .of-cd-label { font-size:.85rem; color:var(--sub); }
+        .of-cd-num { font:bold clamp(2rem,10vw,2.7rem)/1.1 Georgia,serif; letter-spacing:-.02em; font-variant-numeric:tabular-nums; margin:.15rem 0 !important; }
+        .of-cd-at { font-weight:700; font-variant-numeric:tabular-nums; }
+        .of-cd + .of-next-up { margin-top:.7rem; border-top:0; padding-top:0; }
+        .of-next-up { margin:1rem 0 0; padding-top:.7rem; border-top:1px solid var(--line); font-size:.92rem; color:var(--sub); }
+        .of-next-up strong { color:var(--ink); }
+        .of-now-actions { display:grid; gap:.55rem; margin-top:1.1rem; }
+        .of-now-actions button { font:inherit; border-radius:2px 4px 3px 2px; padding:.55rem .8rem; }
+        .of-now .of-go { background:#E9E4DB; color:#302A26; border:0; font-weight:700; font-size:1.05rem; min-height:52px; }
+        .of-now .of-sec { background:transparent; border:1px solid var(--line); color:var(--ink); }
+        .of-now .of-linkbtn { justify-self:start; color:var(--sub); font-size:.88rem; }
+        .of-sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+        .of-next-only .pz-tl-row:not(.of-next):has(.pz-timer-done) { display:block; }
+        .pz-timewarn span { min-width:0; }
+        .pz-timewarn { align-items:flex-start; }
+        .pz-timewarn svg { flex:none; margin-top:.3rem; }
+        .of-pastplan { border:1px solid var(--line); padding:.7rem .8rem; margin:.4rem 0 .8rem; background:var(--stone); }
+        .of-pastplan p { margin:0 0 .5rem; font-size:.92rem; }
+        .of-pastplan .of-show-plan { margin:0; }
+        .pz-reminderbox { background:none; padding:0; margin-top:.6rem; font-size:.92rem; }
+        .pz-reminderbox>p { margin:.5rem 0; font-size:.88rem; color:var(--sub); }
+        .pz-reminderbox .pz-copy-btn { margin:0 0 .4rem; }
+        .of-blech .pz-tl-time { font-weight:400 !important; }
+        .of-blech-controls input[aria-invalid] { border-color:var(--sauer); outline:1px solid var(--sauer); }
+        .pz-card-sub { margin:.6rem 0 .4rem; }
+        .pz-resetbtn { margin-top:.2rem; min-height:44px; }
+        .pz-eattime { flex-wrap:wrap; }
+        .pz-eattime input { min-width:0; max-width:100%; flex:0 1 14.5rem; margin-left:auto; }
+        .pz-timer-shortcut { display:inline-flex; align-items:center; min-height:44px; padding:0 .35rem; }
+
       `), /*#__PURE__*/React.createElement("div", {
     className: "pz-brand"
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "icon-192.png",
-    alt: "",
-    className: "pz-brand-icon",
-    onError: e => e.target.style.display = "none"
-  }), /*#__PURE__*/React.createElement("span", {
+  }, React.createElement(OvenSketch), /*#__PURE__*/React.createElement("span", {
     className: "pz-brand-name"
-  }, "DoughBoi")), /*#__PURE__*/React.createElement("div", {
-    className: "pz-tabs"
+  }, "DoughBoi")), React.createElement(ViewPane,{view,name:"today"}, !bake && React.createElement("div",{className:"of-idle"},
+    React.createElement("h2",null,"Kein Teig unterwegs"),
+    React.createElement("p",null,"Plane eine Pizza. Danach läuft der Ablauf hier Schritt für Schritt, mit Timer."),
+    React.createElement("button",{type:"button",className:"of-primary",onClick:()=>moveTo("plan")},"Pizza planen"))),
+  React.createElement(ViewPane,{view,name:"plan"}, /*#__PURE__*/React.createElement("div", {
+    className: "pz-tabs",
+    role: "group",
+    "aria-label": "Rezept"
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "pz-tab" + (tab === "poolish" ? " pz-tab-active-poolish" : ""),
+    "aria-current": tab === "poolish" ? "true" : undefined,
     onClick: () => setTab("poolish")
   }, "Poolish"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "pz-tab" + (tab === "sauerteig" ? " pz-tab-active-sauer" : ""),
+    "aria-current": tab === "sauerteig" ? "true" : undefined,
     onClick: () => setTab("sauerteig")
-  }, "Sauerteig")), /*#__PURE__*/React.createElement(WorkWindowsEditor, {
-    windows: windows,
-    setWindows: setWindows
-  }), tab === "poolish" ? /*#__PURE__*/React.createElement(PoolishCard, {
+  }, "Sauerteig"), React.createElement("button", {
+    type: "button",
+    className: "pz-tab" + (tab === "blech" ? " pz-tab-active-sauer" : ""),
+    "aria-current": tab === "blech" ? "true" : undefined,
+    onClick: () => setTab("blech")
+  }, "Blechpizza"))), React.createElement("div", {hidden: hiddenCard("poolish")}, React.createElement(TimerScope.Provider, {value:"poolish"}, React.createElement(PoolishCard, {
+    view,
+    onPlan: () => moveTo("plan"),
+    bake, setBake, onToday: () => moveTo("today"), ...flourProps("poolish"),
     now: now,
     windows: windows
-  }) : /*#__PURE__*/React.createElement(SauerteigCard, {
+  }))), React.createElement("div", {hidden: hiddenCard("sauer")}, React.createElement(TimerScope.Provider, {value:"sauer"}, React.createElement(SauerteigCard, {
+    view,
+    onPlan: () => moveTo("plan"),
+    bake, setBake, onToday: () => moveTo("today"), ...flourProps("sauer"),
     now: now,
     windows: windows
-  }));
+  }))), React.createElement("div", {hidden: hiddenCard("blech")}, React.createElement(TimerScope.Provider, {value:"blech"}, React.createElement(BlechPizza,{view, onPlan: () => moveTo("plan"), bake, setBake, onToday: () => moveTo("today"), ...flourProps("blech")}))),
+    tab !== "blech" && React.createElement(ViewPane,{view,name:"plan"},
+      React.createElement(WorkWindowsEditor,{windows,setWindows})),
+    React.createElement("nav",{className:"of-nav","aria-label":"Ansichten"},
+      [["today","Heute","M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 2 1.5 2.5 2 2 1-2 0-5 1-8Z"],
+       ["plan","Planen","M4 5h16v14H4zM4 9h16M8 3v4m8-4v4"],
+       ["ingredients","Zutaten","M4 15q8-4 16 0-2 6-8 6t-8-6Zm5-2 7-9m-3 8 6-5"],
+       ["timeline","Ablauf","M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l4 2"]]
+      .map(([key,label,path])=>React.createElement("button",{key,type:"button",
+        "aria-current":view===key?"page":undefined,onClick:()=>moveTo(key)},
+        React.createElement("svg",{viewBox:"0 0 24 24",width:22,height:22,fill:"none",
+          stroke:"currentColor",strokeWidth:1.5,strokeLinecap:"round","aria-hidden":true},
+          React.createElement("path",{d:path})),label)))))
+
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(PizzaRechner, null));</script>
+
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
